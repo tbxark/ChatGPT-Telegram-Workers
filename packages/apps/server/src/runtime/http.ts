@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
-import { Readable } from 'node:stream';
+import { pipeline, Readable } from 'node:stream';
 
 /** core 应用暴露的最小 fetch 接口(与 Workers 的 fetch 签名一致)。 */
 export interface FetchApp {
@@ -40,7 +40,12 @@ async function writeResponse(res: ServerResponse, response: Response): Promise<v
         res.end();
         return;
     }
-    Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]).pipe(res);
+    // pipeline 会在上游 body 出错时销毁 res,避免未处理的 'error' 事件导致进程崩溃。
+    pipeline(Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]), res, e => {
+        if (e) {
+            console.error('Response stream error:', e);
+        }
+    });
 }
 
 /** Node http 请求处理函数,可直接交给 http.createServer 或 Vercel。 */
