@@ -11,7 +11,6 @@
     //
     // CLI deploys (`pnpm run deploy`) need no edits either: put DEPLOY_KV_NAMESPACE_ID in a
     // gitignored root `.env`, so a fork can always sync with upstream without conflicts.
-    "$schema": "./node_modules/wrangler/config-schema.json",
     "name": "chatgpt-telegram-workers",
     // Bundles directly from the TypeScript source; workspace dependencies resolve to
     // their built output. The root dist/ folder is only for copy-paste deployments in

@@ -46,6 +46,6 @@ browser tests in `packages/test/web`.
 ## What it still does not cover
 
 Real Telegram delivery quirks against the live API (actual MarkdownV2 acceptance, live rate
-limits) and Cloudflare-specific runtime behaviour (the `vitest-pool-workers` unit tests run inside
+limits) and Cloudflare-specific runtime behaviour (the `vitest-plugin` unit tests run inside
 workerd instead). The browser-rendered admin panel is covered separately — see
 `packages/test/web` and `pnpm run test:e2e:web`.

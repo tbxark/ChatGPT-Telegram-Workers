@@ -9,8 +9,6 @@ dist
 doc
 node_modules
 scripts
-wrangler.toml
-wrangler-example.toml
 config.json
 LICENSE
 README.md
