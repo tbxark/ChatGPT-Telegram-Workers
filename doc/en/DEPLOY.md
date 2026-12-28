@@ -50,42 +50,51 @@ Install dependencies, log in to Cloudflare and create the KV namespace the bot s
 
 ```shell
 pnpm install
-pnpm wrangler login
-pnpm wrangler kv namespace create DATABASE
+pnpm run cf auth login
+pnpm run cf kv namespaces create --title DATABASE
 ```
 
 The command prints a KV namespace **id** — copy it.
 
-### 2. Configure `wrangler.jsonc`
+### 2. Configure
 
-The repository ships a [wrangler.jsonc](../../wrangler.jsonc). For CLI deploys, fill in the KV namespace id and add a `vars` block with your bot credentials:
+Do not edit any tracked file — put your settings in two gitignored files instead, so your fork can always be synced with upstream without conflicts.
 
-```jsonc
-{
-    "name": "chatgpt-telegram-workers",
-    "main": "./packages/apps/workers/src/index.ts",
-    "compatibility_date": "2026-08-04",
-    "ai": { "binding": "AI" },
-    "kv_namespaces": [{ "binding": "DATABASE", "id": "<your-kv-namespace-id>" }],
-    "vars": {
-        "TELEGRAM_TOKEN": "<your-bot-token>",
-        "ADMIN_ID": "<your-telegram-user-id>",
-        // "ADMIN_PASSWORD": "change-me" // optional, enables password login for /admin outside Telegram
-    },
-}
+`.env` in the repository root holds deployment settings:
+
+```ini
+DEPLOY_KV_NAMESPACE_ID=<your-kv-namespace-id>
+# DEPLOY_WORKER_NAME=my-bot          # optional, override the Worker name
+# CLOUDFLARE_ACCOUNT_ID=<account-id> # optional, if you have several accounts
 ```
 
-The `ai` binding is already in the shipped file — keep it if you want to use Cloudflare Workers AI models without an account id and API token. Bindings are reconciled from this file on every `wrangler deploy`, so adding the binding **only** in the dashboard is not enough: the next CLI deploy removes it.
+`packages/apps/workers/.dev.vars` holds the bot credentials (also used by `pnpm run dev:workers`):
 
-> Only `TELEGRAM_TOKEN` (required), `ADMIN_ID` and `ADMIN_PASSWORD` (optional) exist. Everything else — AI providers, prompts, permissions, plugins — is configured in the admin panel, see [Configuration](CONFIG.md).
+```ini
+TELEGRAM_TOKEN=<your-bot-token>
+ADMIN_ID=<your-telegram-user-id>
+# ADMIN_PASSWORD=change-me # optional, enables password login for /admin outside Telegram
+```
+
+> Only `TELEGRAM_TOKEN` (required), `ADMIN_ID` and `ADMIN_PASSWORD` (optional) are needed here. Everything else — AI providers, prompts, permissions, plugins — is configured in the admin panel, see [Configuration](CONFIG.md).
 
 ### 3. Build and deploy
+
+On the first deploy, or whenever the credentials change, upload them as Worker secrets:
+
+```shell
+pnpm run deploy --secrets-file .dev.vars
+```
+
+Secrets survive later deploys, so updates only need:
 
 ```shell
 pnpm run deploy
 ```
 
-Wrangler will print your worker URL, something like `https://chatgpt-telegram-workers.<your-subdomain>.workers.dev`.
+> Upgrading a Worker whose credentials are plain-text variables (e.g. from `vars` in `wrangler.jsonc`)? Use the `--secrets-file` command once: `cf` removes plain-text variables that are not in the config.
+
+`cf` will print your worker URL, something like `https://chatgpt-telegram-workers.<your-subdomain>.workers.dev`.
 
 ## Option C: Connect a Git repository (Cloudflare Builds)
 
@@ -97,13 +106,12 @@ Cloudflare builds and deploys the Worker automatically whenever you sync your fo
    - Production branch: `master`
    - Build command: leave it empty — the deploy command builds everything it needs
    - Deploy command: `pnpm run deploy:builds`
-   - Non-production branch deploy command: `pnpm run deploy:preview` — required if you push preview branches; the default `npx wrangler versions upload` would skip the KV namespace id injection and fail
+   - Non-production branch deploy command: `pnpm run deploy:preview` — required if you push preview branches; the default command would skip the KV namespace id injection and fail
 4. **Add the build variable**: in the Worker's *Settings → Build variables*, add `DEPLOY_KV_NAMESPACE_ID` with your KV namespace id as the value. Optional variables:
-   - `DEPLOY_KV_PREVIEW_NAMESPACE_ID` — KV namespace for preview builds (defaults to the production one)
    - `DEPLOY_WORKER_NAME` — override the Worker name
 5. Deploy and wait for the first build to finish.
 
-The deploy command `pnpm run deploy:builds` builds the Worker from source, generates a gitignored `wrangler.deploy.jsonc` from the committed [wrangler.jsonc](../../wrangler.jsonc) plus your build variables, and deploys it — the root `dist/` folder is never used and no file in your repository is modified.
+The deploy command `pnpm run deploy:builds` builds the Worker from source and deploys it with `cf`, combining the committed [wrangler.jsonc](../../wrangler.jsonc) with your build variables — the root `dist/` folder is never used and no file in your repository is modified.
 
 ### Set the bot credentials
 
@@ -115,9 +123,11 @@ The Worker is deployed but won't respond until it knows your bot token. In the W
 | `ADMIN_ID` | Secret | your Telegram user id |
 | `ADMIN_PASSWORD` | Secret | optional, password login for `/admin` outside Telegram |
 
-Then **retry the build** (or push any commit) so the new variables take effect. The committed config declares `keep_vars: true` and contains no `vars`, so dashboard variables survive every deploy.
+Then **retry the build** (or push any commit) so the new variables take effect.
 
-> `keep_vars` protects variables and secrets only — **not** bindings. Bindings are reconciled from the config file on every deploy, so if you add the `AI` binding in the dashboard it will disappear again on the next build. It is already declared in the committed [wrangler.jsonc](../../wrangler.jsonc), so Cloudflare Workers AI works without any extra step; to remove it, delete the `ai` entry from that file.
+> **Use the `Secret` type, not `Text`.** Secrets survive every deploy, but `cf` has no equivalent of Wrangler's `keep_vars`: plain-text variables added in the dashboard are removed by the next deploy. If you already have `Text` variables, re-create them as `Secret` before updating.
+
+> Bindings are reconciled from the config file on every deploy, so if you add the `AI` binding in the dashboard it will disappear again on the next build. It is already declared in the committed [wrangler.jsonc](../../wrangler.jsonc), so Cloudflare Workers AI works without any extra step; to remove it, delete the `ai` entry from that file.
 
 ### Finish
 

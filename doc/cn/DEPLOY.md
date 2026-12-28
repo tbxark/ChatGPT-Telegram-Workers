@@ -50,42 +50,51 @@ Cloudflare Workers 是本项目的默认部署方式,也是最简单的方式:�
 
 ```shell
 pnpm install
-pnpm wrangler login
-pnpm wrangler kv namespace create DATABASE
+pnpm run cf auth login
+pnpm run cf kv namespaces create --title DATABASE
 ```
 
 命令会输出 KV namespace 的 **id**,复制下来。
 
-### 2. 配置 `wrangler.jsonc`
+### 2. 配置
 
-仓库自带 [wrangler.jsonc](../../wrangler.jsonc)。命令行部署时,把 KV namespace id 填进去,并添加一个 `vars` 块写入机器人凭证:
+不要修改任何被 git 跟踪的文件 —— 把配置写进下面两个已被 gitignore 的文件,这样你的 fork 随时可以与上游同步,不会冲突。
 
-```jsonc
-{
-    "name": "chatgpt-telegram-workers",
-    "main": "./packages/apps/workers/src/index.ts",
-    "compatibility_date": "2026-08-04",
-    "ai": { "binding": "AI" },
-    "kv_namespaces": [{ "binding": "DATABASE", "id": "<你的KV-namespace-id>" }],
-    "vars": {
-        "TELEGRAM_TOKEN": "<你的Bot-Token>",
-        "ADMIN_ID": "<你的Telegram用户ID>",
-        // "ADMIN_PASSWORD": "change-me" // 可选,允许在 Telegram 之外用密码登录 /admin
-    },
-}
+仓库根目录的 `.env` 存放部署设置:
+
+```ini
+DEPLOY_KV_NAMESPACE_ID=<你的KV-namespace-id>
+# DEPLOY_WORKER_NAME=my-bot          # 可选,覆盖 Worker 名称
+# CLOUDFLARE_ACCOUNT_ID=<account-id> # 可选,有多个账号时指定
 ```
 
-`ai` 绑定仓库里已经带上了 —— 保留它,Cloudflare Workers AI 模型就无需再填 account id 和 API token。每次 `wrangler deploy` 都会按这个文件重建绑定,所以只在控制台添加绑定是没用的:下一次命令行部署就会把它删掉。
+`packages/apps/workers/.dev.vars` 存放机器人凭证(`pnpm run dev:workers` 也使用它):
 
-> 环境变量只有 `TELEGRAM_TOKEN`(必填)、`ADMIN_ID`、`ADMIN_PASSWORD`(可选)三个。其余配置 —— AI 服务商、提示词、权限、插件 —— 全部在管理面板里设置,详见[配置文档](CONFIG.md)。
+```ini
+TELEGRAM_TOKEN=<你的Bot-Token>
+ADMIN_ID=<你的Telegram用户ID>
+# ADMIN_PASSWORD=change-me # 可选,允许在 Telegram 之外用密码登录 /admin
+```
+
+> 这里只需要 `TELEGRAM_TOKEN`(必填)、`ADMIN_ID`、`ADMIN_PASSWORD`(可选)。其余配置 —— AI 服务商、提示词、权限、插件 —— 全部在管理面板里设置,详见[配置文档](CONFIG.md)。
 
 ### 3. 构建并部署
+
+首次部署,或凭证有变化时,把凭证作为 Worker Secret 一起上传:
+
+```shell
+pnpm run deploy --secrets-file .dev.vars
+```
+
+Secret 在之后的部署中会保留,所以更新时只需要:
 
 ```shell
 pnpm run deploy
 ```
 
-部署完成后 wrangler 会输出 Worker 地址,形如 `https://chatgpt-telegram-workers.<你的子域>.workers.dev`。
+> 旧 Worker 的凭证如果是明文变量(例如写在 `wrangler.jsonc` 的 `vars` 里),升级时请用一次带 `--secrets-file` 的命令:`cf` 会删除配置中没有声明的明文变量。
+
+部署完成后 `cf` 会输出 Worker 地址,形如 `https://chatgpt-telegram-workers.<你的子域>.workers.dev`。
 
 ## 方式三:连接 Git 仓库(Cloudflare Builds)
 
@@ -97,13 +106,12 @@ Cloudflare 可以在你同步 fork 时自动构建并部署 Worker,全程不需�
    - 生产分支(Production branch):`master`
    - 构建命令(Build command):留空即可 —— 部署命令会自己完成构建
    - 部署命令(Deploy command):`pnpm run deploy:builds`
-   - 非生产分支部署命令(Non-production branch deploy command):`pnpm run deploy:preview` —— 如果你会推送预览分支,这一项必须设置;默认的 `npx wrangler versions upload` 不会注入 KV namespace id,会构建失败
+   - 非生产分支部署命令(Non-production branch deploy command):`pnpm run deploy:preview` —— 如果你会推送预览分支,这一项必须设置;默认命令不会注入 KV namespace id,会构建失败
 4. **添加 build variable**:在 Worker 的 *Settings → Build variables* 中添加 `DEPLOY_KV_NAMESPACE_ID`,值为你的 KV namespace id。可选变量:
-   - `DEPLOY_KV_PREVIEW_NAMESPACE_ID` — 预览构建使用的 KV namespace(默认与生产相同)
    - `DEPLOY_WORKER_NAME` — 覆盖 Worker 名称
 5. 完成部署,等待第一次构建结束。
 
-部署命令 `pnpm run deploy:builds` 会从源码构建 Worker,再以仓库内的 [wrangler.jsonc](../../wrangler.jsonc) 为基础、结合 build variables 生成一个 gitignore 的 `wrangler.deploy.jsonc` 并部署 —— 根目录的 `dist/` 完全不参与,仓库里的文件也不会被修改。
+部署命令 `pnpm run deploy:builds` 会从源码构建 Worker,再以仓库内的 [wrangler.jsonc](../../wrangler.jsonc) 为基础、结合 build variables 用 `cf` 部署 —— 根目录的 `dist/` 完全不参与,仓库里的文件也不会被修改。
 
 ### 设置机器人凭证
 
@@ -115,9 +123,11 @@ Worker 部署完成后还不会响应消息,需要告诉它 Bot Token。在 Work
 | `ADMIN_ID` | Secret | 你的 Telegram 用户 ID |
 | `ADMIN_PASSWORD` | Secret | 可选,在 Telegram 之外用密码登录 `/admin` |
 
-然后 **Retry build**(或随便 push 一个 commit)使新变量生效。仓库里的配置声明了 `keep_vars: true` 且不包含 `vars`,所以每次部署都不会覆盖或删除控制台里的变量。
+然后 **Retry build**(或随便 push 一个 commit)使新变量生效。
 
-> `keep_vars` 只保护变量和密钥,**不保护绑定**。绑定每次部署都会按配置文件重建,所以在控制台里加 `AI` 绑定会在下次构建时丢失。仓库的 [wrangler.jsonc](../../wrangler.jsonc) 已经声明了它,Cloudflare Workers AI 开箱可用;想去掉就删掉该文件里的 `ai` 一项。
+> **类型必须选 `Secret`,不要选 `Text`。** Secret 在每次部署后都会保留;但 `cf` 没有 Wrangler `keep_vars` 的等价功能,控制台里添加的明文(Text)变量会在下次部署时被删除。如果你已有 `Text` 变量,请在更新前改建为 `Secret`。
+
+> 绑定每次部署都会按配置文件重建,所以在控制台里加 `AI` 绑定会在下次构建时丢失。仓库的 [wrangler.jsonc](../../wrangler.jsonc) 已经声明了它,Cloudflare Workers AI 开箱可用;想去掉就删掉该文件里的 `ai` 一项。
 
 ### 收尾
 

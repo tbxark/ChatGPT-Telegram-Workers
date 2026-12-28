@@ -1,11 +1,16 @@
 {
-    // Cloudflare Workers Builds deploys this file as-is — you don't need to edit it:
+    // Deploys run through `cf` (packages/apps/workers/cloudflare.config.ts), which reads name,
+    // account_id, compatibility_date, ai, kv_namespaces and vars from this file. Any other
+    // setting must go into cloudflare.config.ts. This file is still required by the Deploy to
+    // Cloudflare button (resource provisioning) and the self-hosted server (vars).
+    //
+    // Cloudflare Workers Builds works with this file as-is — you don't need to edit it:
     //   - the DATABASE KV namespace id is injected at deploy time from the DEPLOY_KV_NAMESPACE_ID build variable
     //   - bot credentials (TELEGRAM_TOKEN, ADMIN_ID, ...) are managed in the dashboard
     //     under Settings -> Variables and Secrets
     //
-    // For CLI deploys (`pnpm run deploy`) fill in the KV namespace id below
-    // and add a "vars" block with your bot credentials.
+    // CLI deploys (`pnpm run deploy`) need no edits either: put DEPLOY_KV_NAMESPACE_ID in a
+    // gitignored root `.env`, so a fork can always sync with upstream without conflicts.
     "$schema": "./node_modules/wrangler/config-schema.json",
     "name": "chatgpt-telegram-workers",
     // Bundles directly from the TypeScript source; workspace dependencies resolve to
@@ -20,17 +25,17 @@
     // nodejs_compat is enabled by default at this date, no compatibility flags needed.
     "compatibility_date": "2026-08-04",
 
-    // Never delete dashboard variables on deploy (secrets are always preserved).
+    // Only honored by `wrangler`: `cf` keeps secrets but removes plain-text dashboard variables.
     "keep_vars": true,
 
     // Workers AI binding, used by the `workers` API format in the admin panel.
-    // Declared here rather than added in the dashboard: `wrangler deploy` reconciles
+    // Declared here rather than added in the dashboard: every deploy reconciles
     // bindings from this file, so a dashboard-only binding is dropped on the next
-    // deploy (keep_vars above only protects vars/secrets, not bindings).
+    // deploy.
     "ai": { "binding": "AI" },
 
-    // `local` is the wrangler dev placeholder for "not configured" and passes config
-    // validation. Cloudflare Workers Builds replaces it via the DEPLOY_KV_NAMESPACE_ID
-    // build variable; CLI deploys replace it with a real id here.
+    // `local` is the local dev placeholder for "not configured" and passes config
+    // validation. Deploys replace it via DEPLOY_KV_NAMESPACE_ID (build variable or `.env`);
+    // the Deploy to Cloudflare button writes a real id here in its own clone.
     "kv_namespaces": [{ "binding": "DATABASE", "id": "local" }],
 }

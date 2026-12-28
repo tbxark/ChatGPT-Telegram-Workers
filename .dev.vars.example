@@ -1,7 +1,7 @@
-# Runtime credentials for ChatGPT-Telegram-Workers. `wrangler dev` reads this
-# file as `.dev.vars` (gitignored); the Deploy to Cloudflare button shows the
-# same keys as secrets to fill in during deployment. Copy to `.dev.vars` for
-# local development.
+# Runtime credentials for ChatGPT-Telegram-Workers. `cf dev` reads this
+# file as `packages/apps/workers/.dev.vars` (gitignored); the Deploy to
+# Cloudflare button shows the same keys as secrets to fill in during deployment.
+# For local development, copy it to that path and run `pnpm run dev:workers`.
 
 # Required: Telegram bot token from @BotFather (/newbot).
 TELEGRAM_TOKEN=

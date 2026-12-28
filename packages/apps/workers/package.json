@@ -6,9 +6,16 @@
     "scripts": {
         "build": "pnpm tsx scripts/build.ts && pnpm tsx scripts/check-bundle.ts",
         "clean": "rm -rf dist && rm -rf node_modules && rm -rf tsconfig.tsbuildinfo",
-        "deploy": "wrangler deploy --config ${WRANGLER_PATH}"
+        "dev": "cf dev",
+        "deploy": "cf deploy",
+        "deploy:version": "cf workers versions create"
     },
     "dependencies": {
         "@chatgpt-telegram-workers/core": "workspace:*"
+    },
+    "devDependencies": {
+        "cf": "^1.0.0",
+        "jsonc-parser": "^3.3.1",
+        "wrangler": "^4.171.1"
     }
 }

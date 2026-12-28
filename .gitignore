@@ -147,8 +147,8 @@ out
 .vscode
 .vercel
 .wrangler
+.cloudflare/
 config.json
-wrangler.deploy.jsonc
 /dist/index.cjs
 /dist/index.d.ts
 /dist/src

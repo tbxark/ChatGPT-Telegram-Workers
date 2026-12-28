@@ -4,6 +4,7 @@
 .github
 .vercel
 .wrangler
+**/.cloudflare
 dist
 doc
 node_modules
